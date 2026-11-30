@@ -37,8 +37,7 @@ details{background:#192538;padding:15px;border-radius:12px}
 <button onclick="apply()">Enregistrer</button>
 <button onclick="reset()">Nouveau concours</button>
 </details>
-<h3>🏆 Historique</h3>
-<p id="history"></p>
+<p id="history" hidden></p>
 <script>
 const $=id=>document.getElementById(id);
 const ctx=$('wheel').getContext('2d');
