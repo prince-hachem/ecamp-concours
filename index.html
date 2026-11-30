@@ -56,6 +56,16 @@ async function save(){if(!admin||!revision)throw Error('Accès refusé');pending
 $('signin').onclick=async()=>{try{let s=await req('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});$('password').value='';if(s.user.id!==adminId)throw Error('Accès refusé');token=s.access_token;admin=true;controls();revision='';await load();}catch(e){$('status').textContent='Connexion refusée';}};
 $('logout').onclick=()=>{token='';admin=false;controls();location.reload();};
 controls();
+(async()=>{
+const params=new URLSearchParams(location.hash.slice(1));
+const access=params.get('access_token');
+if(!access||params.get('type')!=='recovery')return;
+history.replaceState(null,'',location.pathname+'?admin=1');
+const panel=document.createElement('section');
+panel.innerHTML='<h2>Nouveau mot de passe</h2><input type="password" id="newpass" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères minimum)"><button id="resetpass">Enregistrer le mot de passe</button><p id="resetmsg"></p>';
+$('login').after(panel);$('login').hidden=true;
+$('resetpass').onclick=async()=>{const p=$('newpass').value;if(p.length<8){$('resetmsg').textContent='8 caractères minimum';return;}try{const res=await fetch(base+'/auth/v1/user',{method:'PUT',headers:{apikey:api,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({password:p})});if(!res.ok)throw Error('Lien expiré ou mot de passe refusé');$('newpass').value='';panel.textContent='Mot de passe modifié. Ouvre de nouveau ton espace administrateur.';}catch(e){$('resetmsg').textContent=e.message;}};
+})();
 function draw(){
 ctx.clearRect(0,0,600,600);
 let data=entries.length?entries:Array.from({length:12},()=>({n:'',w:1}));
