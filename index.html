@@ -37,7 +37,7 @@ details{background:#192538;padding:15px;border-radius:12px}
 <button onclick="apply()">Enregistrer</button>
 <button onclick="reset()">Nouveau concours</button>
 </details>
-<p id="history" hidden></p>
+
 <script>
 const $=id=>document.getElementById(id);
 const ctx=$('wheel').getContext('2d');
@@ -107,7 +107,7 @@ ctx.fillText(entries.length,300,310);
 function update(){
 $('copywinner').hidden=!admin||!wins.length;
 $('count').textContent=entries.length+' participants';
-$('history').textContent=wins.join(' • ')||'Aucun gagnant';
+
 $('spin').disabled=busy||!entries.length;
 draw();
 }
@@ -156,7 +156,7 @@ wins.push(e.n);
 entries.splice(i,1);
 try{await save();}catch(err){busy=false;revision="";await load();alert(err.message);return;}
 $('result').textContent='🏆 '+e.n;celebrate();
-$('history').textContent=wins.join(' • ');
+
 setTimeout(()=>{
 busy=false;
 update();
