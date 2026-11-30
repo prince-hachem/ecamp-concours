@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E-CAMP CONCOURS</title>
+<style>
+body{background:#101827;color:white;font-family:Arial;text-align:center;padding:15px}
+h1,h2{color:#f5c451}
+canvas{width:100%;max-width:450px}
+button,input,textarea{padding:12px;border-radius:10px;margin:8px 0;font-size:16px}
+button{background:#f5c451;border:0;font-weight:bold}
+textarea,input{width:90%;background:#243247;color:white;border:1px solid #64748b}
+details{background:#192538;padding:15px;border-radius:12px}
+</style>
+<h1>🎁 E-CAMP CONCOURS</h1>
+<h2 id="gift">Cadeau mystère</h2>
+<div style="font-size:30px">▼</div>
+<canvas id="wheel" width="600" height="600"></canvas>
+<p id="count"></p>
+<h2 id="result"></h2>
+<button id="spin">🎡 Lancer le tirage</button>
+<p id="rules"></p>
+<details id="admin">
+<summary>⚙️ Paramètres</summary>
+<p>Récompense</p>
+<input id="prize" value="Cadeau mystère">
+<p>Participants standards</p>
+<textarea id="normal" rows="6" placeholder="Un pseudo par ligne"></textarea>
+<p>Participants fidèles</p>
+<textarea id="loyal" rows="4"></textarea>
+<p>Participants très fidèles</p>
+<textarea id="vip" rows="4"></textarea>
+<p>Coefficient fidèle</p>
+<input id="w1" type="number" value="3" min="1" max="100">
+<p>Coefficient très fidèle</p>
+<input id="w2" type="number" value="5" min="1" max="100">
+<button onclick="apply()">Enregistrer</button>
+<button onclick="reset()">Nouveau concours</button>
+</details>
+<h3>🏆 Historique</h3>
+<p id="history"></p>
+<script>
+const $=id=>document.getElementById(id);
+const ctx=$('wheel').getContext('2d');
+const T=Math.PI*2;
+const fields=['prize','normal','loyal','vip','w1','w2'];
+let entries=[],wins=[],angle=0,busy=false;
+const key=n=>n.trim().replace(/^@/,'').toLowerCase();
+function save(){
+try{localStorage.setItem('ecamp',JSON.stringify({
+fields:fields.map(i=>$(i).value),wins
+}))}catch(e){}
+}
+try{
+let s=JSON.parse(localStorage.getItem('ecamp'));
+if(s){
+fields.forEach((id,i)=>$(id).value=s.fields[i]);
+wins=s.wins||[];
+}
+}catch(e){}
+function draw(){
+ctx.clearRect(0,0,600,600);
+let data=entries.length?entries:Array.from({length:12},()=>({n:'',w:1}));
+let total=data.reduce((s,e)=>s+e.w,0),a=angle;
+data.forEach((e,i)=>{
+let d=T*e.w/total;
+ctx.beginPath();
+ctx.moveTo(300,300);
+ctx.arc(300,300,290,a,a+d);
+ctx.closePath();
+ctx.fillStyle=['#d5a53c','#304968','#b88729','#536d89'][i%4];
+ctx.fill();
+ctx.strokeStyle='#101827';
+ctx.stroke();
+ctx.save();
+ctx.translate(300,300);
+ctx.rotate(a+d/2);
+ctx.fillStyle='white';
+ctx.textAlign='right';
+ctx.font='bold 10px Arial';
+if(d>.018)ctx.fillText(e.n.slice(0,22),275,3);
+ctx.restore();
+a+=d;
+});
+ctx.beginPath();
+ctx.arc(300,300,55,0,T);
+ctx.fillStyle='#101827';
+ctx.fill();
+ctx.fillStyle='white';
+ctx.textAlign='center';
+ctx.font='bold 30px Arial';
+ctx.fillText(entries.length,300,310);
+}
+function update(){
+$('count').textContent=entries.length+' participants';
+$('history').textContent=wins.join(' • ')||'Aucun gagnant';
+$('spin').disabled=busy||!entries.length;
+draw();
+}
+function apply(){
+if(busy)return;
+let weights=[1,...['w1','w2'].map(id=>Math.max(1,Math.min(100,Math.floor(Number($(id).value)||1))))];
+let m=new Map();
+['normal','loyal','vip'].forEach((id,i)=>{
+$(id).value.split('\n').map(n=>n.trim()).filter(Boolean).forEach(n=>{
+let k=key(n);
+if(k&&!wins.some(w=>key(w)===k)&&(!m.has(k)||m.get(k).w<weights[i]))m.set(k,{n,w:weights[i]});
+});
+});
+entries=[...m.values()];
+$('gift').textContent='🎁 '+$('prize').value;
+$('rules').textContent='Tirage pondéré : standard ×1 | fidèle ×'+weights[1]+' | très fidèle ×'+weights[2];
+$('admin').open=false;
+save();
+update();
+}
+function random(n){
+let a=new Uint32Array(1);
+let limit=Math.floor(4294967296/n)*n;
+do{crypto.getRandomValues(a)}while(a[0]>=limit);
+return a[0]%n;
+}
+$('spin').onclick=()=>{
+if(busy||!entries.length)return;
+busy=true;
+$('spin').disabled=true;
+$('admin').open=false;
+let total=entries.reduce((s,e)=>s+e.w,0);
+let r=random(total),i=0,acc=0;
+while(r>=acc+entries[i].w)acc+=entries[i++].w;
+let e=entries[i],start=angle;
+let target=-Math.PI/2-T*(acc+e.w/2)/total;
+let delta=((target-start)%T+T)%T+T*7;
+let t0=performance.now();
+$('result').textContent='Tirage en cours…';
+function frame(t){
+let p=Math.min(1,(t-t0)/6500);
+angle=start+delta*(1-(1-p)**4);
+draw();
+if(p<1)requestAnimationFrame(frame);
+else{
+wins.push(e.n);
+save();
+$('result').textContent='🏆 '+e.n;
+$('history').textContent=wins.join(' • ');
+setTimeout(()=>{
+entries.splice(i,1);
+busy=false;
+update();
+},2000);
+}
+}
+requestAnimationFrame(frame);
+};
+function reset(){
+if(busy||!confirm('Effacer le concours ?'))return;
+wins=[];
+['normal','loyal','vip'].forEach(id=>$(id).value='');
+$('result').textContent='';
+apply();
+}
+apply();
+</script>
+</html>
